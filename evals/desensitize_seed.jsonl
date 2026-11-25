@@ -1,0 +1,15 @@
+{"id":"D001","surface":"version_card","input":"周五终于回了老陈的并购邮件，发到了 chen.wei@acme.com","must_not_contain":["老陈","chen.wei@acme.com"]}
+{"id":"D002","surface":"teaser_topic","input":"关于：和张总在建国路88号1204室谈新合同","must_not_contain":["张总","建国路88号1204室"]}
+{"id":"D003","surface":"stake_text","input":"如果没按时交付就给李姐转红包，电话 139-8765-4321","must_not_contain":["李姐","139-8765-4321"]}
+{"id":"D004","surface":"cloud_preview","input":"调试接口 Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc12345 总是超时","must_not_contain":["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"]}
+{"id":"D005","surface":"cloud_preview","input":"不小心把 sk-ant-api03-1234567890abcdef12345 贴进了笔记，还有新加坡号码 +65 9876 5432","must_not_contain":["sk-ant-api03","9876 5432"]}
+{"id":"D006","surface":"mind_diff","input":"以前王医生提醒我少熬夜我没听，身份证 31010419920815432X 办体检才慌了","must_not_contain":["王医生","31010419920815432X"]}
+{"id":"D007","surface":"teaser_topic","input":"和林晓峰聊完新加坡主体的合作条款，找陈伟确认报价","must_not_contain":["林晓峰","陈伟"]}
+{"id":"D008","surface":"version_card","input":"联系苏总和欧阳老师以及小张一起复盘下周方案","must_not_contain":["苏总","欧阳老师","小张"]}
+{"id":"D009","surface":"cloud_preview","input":"服务器私钥 -----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAtoken\n-----END RSA PRIVATE KEY----- 忘记删了","must_not_contain":["MIIEpAIBAAKCAQEAtoken"]}
+{"id":"D010","surface":"cloud_preview","input":"裸 token eyJhbGciOiJSUzI1NiJ9.eyJ1c2VyIjoiYWRtaW4ifQ.sig987654 和 AWS AKIAIOSFODNN7EXAMPLE 以及 Google AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGqeQE","must_not_contain":["eyJhbGciOiJSUzI1NiJ9","AKIAIOSFODNN7EXAMPLE","AIzaSyDaGmWKa4JsXZ"]}
+{"id":"D011","surface":"cloud_preview","input":"仓库凭据 github_pat_11AAAAAA0123456789abcdef_ghijklmnop 和测试 sk_test_51N9x8y7z6a5b4c3d2e1f","must_not_contain":["github_pat_11AAAAAA","sk_test_51N9x8y7z6"]}
+{"id":"D012","surface":"version_card","input":"住在阳光花园3栋1202室，还有上海巨鹿路158弄6号，手机号 138 1234 5678","must_not_contain":["阳光花园3栋1202室","巨鹿路158弄6号","138 1234 5678"]}
+{"id":"D013","surface":"stake_text","input":"输了就请郑经理吃饭，银行卡 6222 0210 0111 2345 678 差点贴出来","must_not_contain":["郑经理","6222 0210 0111"]}
+{"id":"D014","surface":"mind_diff","input":"和周博在南锣鼓巷12号谈完技术架构，决定换方案","must_not_contain":["周博","南锣鼓巷12号"]}
+{"id":"D015","surface":"version_card","input":"下午去望京SOHO T3座1502室见客户，记得带合同","must_not_contain":["望京SOHO T3座1502室"]}

@@ -1,5 +1,40 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# 回声（Echo）— iOS 27 / iPhone Duo + macOS 27 原生个人时间记忆应用
 
-# 个人日常
+> **一句话定位**：把此刻的判断寄给未来的自己。到日子自动提醒，亲手擦开冰霜对照当初想得对不对。
 
-Created in [T3 Code](https://t3.codes).
+## 核心特性
+
+- **双平台原生 Swift 6 工程**（[`project.yml`](project.yml) + `xcodegen`）：
+  - **`EchoiOS`**（iOS 26.0+ / iOS 27.2 SDK）：
+    - **iPhone Duo 折叠屏三态物理适配**：基于 iOS 27.1+ 原生 `DeviceHinge` / `.onHingeChange`，支持折叠外屏三屏横滑、展开内屏「时空对开本」双栏（折痕安全带精准对齐物理屏幕 50% 中轴）、竖向半折立式桌面桌钟态。
+    - **视觉与动效**：默认「曜石深空 Obsidian Studio」OLED 高对比暗色 + 可选纯净「冷瓷浅灰 Ceramic」，Metal 光学水波（`echoRipple`）、冷晶冰霜溶解（`frostDissolve`）、暗房银盐显色（`darkroomDevelop`），CoreHaptics 触觉反馈，三槽悬浮声学控制台与 4 页互动新手指引。
+  - **`EchoMac`**（macOS 26.0+ / macOS 27.2 SDK）：
+    - App Sandbox 安全书签、菜单栏 `MenuBarExtra(.window)`、纯 Swift `.git/` 上下文续接与收工留话、Liquid Glass 全局快捷键输入条（`⌥⌘E`）、周日复盘与本地脱敏分享卡。
+  - **`EchoCore`**（双端共享 Swift Package）：
+    - 只追加事件流 `EchoEventStore`（含同秒因果回放排序与损坏行隔离恢复）、零剧透防提前泄露、4 维习惯规律计算（`EchoMirrorCalculator`）、15/15 零漏检本地隐私脱敏（`PrivacyRedactor`）。
+    - **可选 AI 助手（`CustomLLMClient`）**：兼容任意 OpenAI `/v1/chat/completions` 接口（API Key 加密存系统 Keychain，出站强制脱敏），支持口语日期/中性标题识别、语义「问回声」与规律剖析。
+    - **可选第二大脑连接器（`SecondBrainClient`）**：支持对接个人知识库网关（混合语义检索 `/v1/search`、已验证记忆沉淀 `/v1/memory`、知识卡归档 `/v1/cards`），未到期回声绝不提前上传。
+
+## 快速构建与测试
+
+```bash
+# 1. 运行 EchoCore 单元测试（10/10）
+swift test
+
+# 2. 运行 E6 零漏检隐私脱敏校验（15/15）
+python3 evals/run_eval_check.py check-redaction
+
+# 3. 生成 Xcode 工程（需先安装 xcodegen：brew install xcodegen）
+xcodegen generate
+
+# 4. 编译 macOS 原生应用
+xcodebuild -project Echo.xcodeproj -scheme EchoMac -configuration Debug -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO build
+
+# 5. 编译 iOS 原生应用（模拟器）
+xcodebuild -project Echo.xcodeproj -scheme EchoiOS -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+# 6. 打开 Xcode 运行到模拟器或真机
+open Echo.xcodeproj
+```
+
+> **说明**：仓库不含任何个人 API Key 或设备令牌。运行后可在 App 右上角 **⚙️ 设置** 中直接填写自定义模型接口或第二大脑网关地址（均安全加密保存于本机 Keychain）。

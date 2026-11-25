@@ -1,0 +1,63 @@
+name: Echo
+options:
+  bundleIdPrefix: com.leoyuan
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  xcodeVersion: "27.2"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: 48H5Y3LNUK
+    CODE_SIGN_STYLE: Automatic
+
+packages:
+  EchoCore:
+    path: .
+
+targets:
+  EchoiOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Apps/SharedUI
+      - path: Apps/EchoiOS
+    dependencies:
+      - package: EchoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.leoyuan.echo
+        PRODUCT_NAME: Echo
+        INFOPLIST_FILE: Apps/EchoiOS/Info.plist
+        GENERATE_INFOPLIST_FILE: "YES"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 1,2 兼容 iPhone 折叠外屏 + iPhone Duo 展开内屏全尺寸宽画布
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  EchoMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Apps/SharedUI
+      - path: Apps/EchoMac
+    dependencies:
+      - package: EchoCore
+    entitlements:
+      path: Apps/EchoMac/EchoMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+        com.apple.security.files.bookmarks.app-scope: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.leoyuan.echo.mac
+        PRODUCT_NAME: EchoMac
+        GENERATE_INFOPLIST_FILE: "YES"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_LSUIElement: "YES"
+        INFOPLIST_KEY_CFBundleDisplayName: "回声"

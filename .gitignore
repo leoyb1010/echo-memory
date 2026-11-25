@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+Echo.xcodeproj/
+*.xcodeproj/xcuserdata/
+DerivedData/
+.DS_Store
+.serena/
+reports/
+evals/self_use_log.jsonl
+
+# Local personal API / Second Brain presets (never commit)
+Apps/SharedUI/LocalSecrets.swift
+Apps/SharedUI/LocalSecrets.plist

@@ -12,16 +12,17 @@
     - App Sandbox 安全书签、菜单栏 `MenuBarExtra(.window)`、纯 Swift `.git/` 上下文续接与收工留话、Liquid Glass 全局快捷键输入条（`⌥⌘E`）、周日复盘与本地脱敏分享卡。
   - **`EchoCore`**（双端共享 Swift Package）：
     - 只追加事件流 `EchoEventStore`（含同秒因果回放排序与损坏行隔离恢复）、零剧透防提前泄露、4 维习惯规律计算（`EchoMirrorCalculator`）、15/15 零漏检本地隐私脱敏（`PrivacyRedactor`）。
-    - **可选 AI 助手（`CustomLLMClient`）**：兼容任意 OpenAI `/v1/chat/completions` 接口（API Key 加密存系统 Keychain，出站强制脱敏），支持口语日期/中性标题识别、语义「问回声」与规律剖析。
+    - **回声战绩（`EchoRank`）**：等级称号、经验条、连中与连续打卡天数、7 枚徽章，让「回头验证自己」变成想一直玩下去的小游戏；另有「开封前赌一把」Brier 校准结算（`EchoWager`）与整百天「回声满月」彩蛋（`EchoMilestone`）。
+    - **可选 AI 助手（`CustomLLMClient`）**：兼容任意 OpenAI `/v1/chat/completions` 接口（API Key 加密存系统 Keychain，出站强制脱敏，且仅允许 HTTPS，本机与 .local 调试地址除外），支持口语日期/中性标题识别、语义「问回声」与规律剖析。
     - **可选第二大脑连接器（`SecondBrainClient`）**：支持对接个人知识库网关（混合语义检索 `/v1/search`、已验证记忆沉淀 `/v1/memory`、知识卡归档 `/v1/cards`），未到期回声绝不提前上传。
 
 ## 快速构建与测试
 
 ```bash
-# 1. 运行 EchoCore 单元测试（10/10）
+# 1. 运行 EchoCore 单元测试
 swift test
 
-# 2. 运行 E6 零漏检隐私脱敏校验（15/15）
+# 2. 运行 E6 零漏检隐私脱敏校验
 python3 evals/run_eval_check.py check-redaction
 
 # 3. 生成 Xcode 工程（需先安装 xcodegen：brew install xcodegen）

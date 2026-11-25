@@ -1,7 +1,7 @@
 # 「回声（Echo）」iOS 27 + macOS 27 原生工程独立终审审计报告
 
-- **审计基准**：[回声_产品方案_v3.3_终审定稿版.md](file:///Users/leoyuan/Desktop/回声_产品方案_v3.3_终审定稿版.md)
-- **审计范围**：只读全量审查 [Package.swift](file:///Users/leoyuan/.t3/projects/project/Package.swift)、[project.yml](file:///Users/leoyuan/.t3/projects/project/project.yml)、`Sources/EchoCore/` 下全部 **9** 个文件（注：任务说明写 8 个，仓库实际含 `OnDeviceHookAdvisor.swift` 共 9 个文件，已全量覆盖）、`Apps/SharedUI/` 下全部 8 个文件、`Apps/EchoiOS/` 下全部 9 个源码文件 + `Info.plist`、`Apps/EchoMac/` 下全部 5 个源码文件 + `EchoMac.entitlements`、[EchoCoreTests.swift](file:///Users/leoyuan/.t3/projects/project/Tests/EchoCoreTests/EchoCoreTests.swift) 及 `evals/` 下全部 2 个文件。
+- **审计基准**：[回声_产品方案_v3.3_终审定稿版.md](本地方案文档)
+- **审计范围**：只读全量审查 [Package.swift](Package.swift)、[project.yml](project.yml)、`Sources/EchoCore/` 下全部 **9** 个文件（注：任务说明写 8 个，仓库实际含 `OnDeviceHookAdvisor.swift` 共 9 个文件，已全量覆盖）、`Apps/SharedUI/` 下全部 8 个文件、`Apps/EchoiOS/` 下全部 9 个源码文件 + `Info.plist`、`Apps/EchoMac/` 下全部 5 个源码文件 + `EchoMac.entitlements`、[EchoCoreTests.swift](Tests/EchoCoreTests/EchoCoreTests.swift) 及 `evals/` 下全部 2 个文件。
 - **总体结论**：**不通过（存在多项 P0 阻断性缺陷，不可直接进入种子测试或交付）**。当前工程骨架清晰、视觉克制感较好，但在**核心链路闭环、防剧透与 E6 脱敏红线、macOS 沙盒与全局面板焦点、Metal 预乘 Alpha 渲染、CoreHaptics 与 AVAudioEngine 生命周期**上存在真实功能断链、假实现与资源泄漏。
 
 ---
@@ -10,9 +10,9 @@
 
 ### P0-01｜[脱敏红线 / E6] `PrivacyRedactor` 缺失自然语言人名识别且规则残缺，E6 校验脚本与真实 Swift 实现脱节
 - **文件与行号**：
-  - [PrivacyRedactor.swift:20-83](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/PrivacyRedactor.swift#L20-L83)
-  - [FutureDepthView.swift:77-78](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/FutureDepthView.swift#L77-L78)、[SundayReviewWindowView.swift:27-30](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/SundayReviewWindowView.swift#L27-L30)、[OnDeviceHookAdvisor.swift:85](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/OnDeviceHookAdvisor.swift#L85)
-  - [desensitize_seed.jsonl:1-6](file:///Users/leoyuan/.t3/projects/project/evals/desensitize_seed.jsonl#L1-L6)、[run_eval_check.py:23-54](file:///Users/leoyuan/.t3/projects/project/evals/run_eval_check.py#L23-L54)
+  - [PrivacyRedactor.swift:20-83](Sources/EchoCore/PrivacyRedactor.swift#L20-L83)
+  - [FutureDepthView.swift:77-78](Apps/EchoiOS/FutureDepthView.swift#L77-L78)、[SundayReviewWindowView.swift:27-30](Apps/EchoMac/SundayReviewWindowView.swift#L27-L30)、[OnDeviceHookAdvisor.swift:85](Sources/EchoCore/OnDeviceHookAdvisor.swift#L85)
+  - [desensitize_seed.jsonl:1-6](evals/desensitize_seed.jsonl#L1-L6)、[run_eval_check.py:23-54](evals/run_eval_check.py#L23-L54)
 - **问题根因**：
   1. **真实姓名大面积漏检**：方案 v3.3 §11.2 强制要求接入 `NLTagScheme.nameType` 识别人名，但 `PrivacyRedactor` 仅硬编码了 19 个姓氏的称谓正则（`老[陈张...]|[陈张...][总哥姐...]`）。任何 2–3 字中文全名（如「和林晓峰谈并购」「陈伟」）、前 19 姓以外的称谓（如「苏总」「郑经理」「欧阳老师」「小张」）在未手动注入名单时 **100% 漏检**。单测 `EchoCoreTests` 之所以通过，是因为手动传入了 `knownPersonNames: ["林晓峰", "苏敏"]`；而双端 UI 全部调用空参 `EchoShareContentBuilder()`（`knownPersonNames = []`）。
   2. **高危凭证、电话与地址漏检**：密钥正则漏掉 PEM 私钥片段（`-----BEGIN ... PRIVATE KEY-----`）、不带 `Bearer ` 前缀的裸 JWT（`eyJ...`）、GitHub 细粒度 PAT（`github_pat_`）、AWS `AKIA...`、Google `AIza...`、Stripe `sk_test_`；手机号正则不支持常见空格/短横线分隔（如 `138-1234-5678`、`138 1234 5678`）且缺少前向数字边界 `(?<!\d)`；地址正则强制要求 `路|街|大道|巷` + `号`，漏掉上海 `弄`、北京 `胡同` 及纯楼盘名（如 `阳光花园3栋1202室`）；图像人脸遮挡（`VNDetectFaceRectanglesRequest`）完全缺失。
@@ -25,10 +25,10 @@
 
 ### P0-02｜[隐私与防剧透] 4 处严重剧透漏洞：VoiceOver 朗读未开封原话、Mac 菜单栏裸奔原话、`topic` 截断泄密、情境留言提前暴露
 - **文件与行号**：
-  - [FrostUnsealView.swift:154-160](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/FrostUnsealView.swift#L154-L160)
-  - [MenuBarDashboardView.swift:146-159](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/MenuBarDashboardView.swift#L146-L159)
-  - [FutureDepthView.swift:48-70](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/FutureDepthView.swift#L48-L70)、[EchoEventStore.swift:140-142](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoEventStore.swift#L140-L142)
-  - [QuickHookParser.swift:169-175](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/QuickHookParser.swift#L169-L175)、[EchoAppModel.swift:237-239](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L237-L239)
+  - [FrostUnsealView.swift:154-160](Apps/EchoiOS/FrostUnsealView.swift#L154-L160)
+  - [MenuBarDashboardView.swift:146-159](Apps/EchoMac/MenuBarDashboardView.swift#L146-L159)
+  - [FutureDepthView.swift:48-70](Apps/EchoiOS/FutureDepthView.swift#L48-L70)、[EchoEventStore.swift:140-142](Sources/EchoCore/EchoEventStore.swift#L140-L142)
+  - [QuickHookParser.swift:169-175](Sources/EchoCore/QuickHookParser.swift#L169-L175)、[EchoAppModel.swift:237-239](Apps/SharedUI/EchoAppModel.swift#L237-L239)
 - **问题根因**：
   1. **VoiceOver 违规直读未开封正文**：`FrostUnsealView` 在冰霜遮盖阶段直接渲染 `Text("「\(echo.rawText)」")`，仅靠 `.blur(radius: 5)`、`.opacity(0.25)` 和 `.layerEffect(frostDissolve)` 做视觉遮挡。VoiceOver 会穿透 GPU 着色器直接朗读原话，直接违反 v3.3 §9「VoiceOver 严禁朗读未开封正文」红线。
   2. **Mac 菜单栏未开封先剧透**：`MenuBarDashboardView` 对 `arrivedEchoes.first` 未经「先答」或开封确认，直接展示 `Text("「\(arrived.rawText)」")`；哪怕用户想点旁边的「手机开」留到下班沉浸拂霜，原话已被当场剧透。
@@ -44,9 +44,9 @@
 
 ### P0-03｜[功能断链] 续集连载（`previousEchoId`）完全丢弃，「连载」模块在真实使用中永远为空
 - **文件与行号**：
-  - [RootTimelineView.swift:109-121](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L109-L121)
-  - [FrostUnsealView.swift:418-436](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/FrostUnsealView.swift#L418-L436)
-  - [PlungeSealSheet.swift:8-15](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PlungeSealSheet.swift#L8-L15)、[PlungeSealSheet.swift:432-453](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PlungeSealSheet.swift#L432-L453)
+  - [RootTimelineView.swift:109-121](Apps/EchoiOS/RootTimelineView.swift#L109-L121)
+  - [FrostUnsealView.swift:418-436](Apps/EchoiOS/FrostUnsealView.swift#L418-L436)
+  - [PlungeSealSheet.swift:8-15](Apps/EchoiOS/PlungeSealSheet.swift#L8-L15)、[PlungeSealSheet.swift:432-453](Apps/EchoiOS/PlungeSealSheet.swift#L432-L453)
 - **问题根因**：
   1. `RootTimelineView` 在 `onRequestSequel` 回调中直接写了 `_ = prevId` 丢弃前驱 ID，且 `PlungeSealSheet` 根本没有 `previousEchoId: UUID?` 入参，`commitSeal` 调用 `model.sealEcho` 时未传 `previousEchoId`，导致 `.echoContinued` 事件在全工程 UI 中永远不会被写入，`PastArchiveView` 的「连载」区块永远为空。
   2. `FrostUnsealView.saveReflectionAndClose` 在 `fullScreenCover` 尚未完成关闭动画时同一帧同步调用 `dismiss()` 与 `showComposeSheet = true`，在 iOS UIKit/SwiftUI 模态栈中极易触发转场冲突导致新建面板无法弹出。
@@ -58,10 +58,10 @@
 
 ### P0-04｜[假实现与数据黑洞] 暗房拍照、历史留声回放与 24 段声纹包络全链路断裂，`darkroomDevelop` 着色器为死代码
 - **文件与行号**：
-  - [RootTimelineView.swift:122-128](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L122-L128)
-  - [EchoModels.swift:151-178](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoModels.swift#L151-L178)、[EchoModels.swift:202-230](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoModels.swift#L202-L230)
-  - [VoiceCaptureService.swift:6-104](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/VoiceCaptureService.swift#L6-L104)
-  - [EchoShaderModifiers.swift:40-45](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoShaderModifiers.swift#L40-L45)
+  - [RootTimelineView.swift:122-128](Apps/EchoiOS/RootTimelineView.swift#L122-L128)
+  - [EchoModels.swift:151-178](Sources/EchoCore/EchoModels.swift#L151-L178)、[EchoModels.swift:202-230](Sources/EchoCore/EchoModels.swift#L202-L230)
+  - [VoiceCaptureService.swift:6-104](Apps/EchoiOS/VoiceCaptureService.swift#L6-L104)
+  - [EchoShaderModifiers.swift:40-45](Apps/SharedUI/EchoShaderModifiers.swift#L40-L45)
 - **问题根因**：
   1. **暗房拍照假实现**：`pickedPhotoItem` 回调完全没有调用 `loadTransferable(type: Data.self)` 读取图片字节、未落盘加密图像资产、未提取 `palette3` 三主色，仅仅把 `draftText` 改成一句固定文案后清空 `pickedPhotoItem = nil`。`echoDarkroomDevelop` 修饰器在全工程 **0 次调用**。
   2. **留声无录音落盘与回放**：`VoiceCaptureService` 注释宣称支持「150ms 柔和浮出回放服务」，实际既未创建 `AVAudioFile` 保存 `.m4a`，也无任何 `AVAudioPlayerNode` / 低通滤波回放实现。
@@ -75,8 +75,8 @@
 
 ### P0-05｜[功能错误] Mac 端「手机开」按钮逻辑写反：不仅无法隐藏/移交，还会原地刷增改期次数
 - **文件与行号**：
-  - [MenuBarDashboardView.swift:175-180](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/MenuBarDashboardView.swift#L175-L180)
-  - [EchoAppModel.swift:87-98](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L87-L98)、[EchoAppModel.swift:310-317](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L310-L317)
+  - [MenuBarDashboardView.swift:175-180](Apps/EchoMac/MenuBarDashboardView.swift#L175-L180)
+  - [EchoAppModel.swift:87-98](Apps/SharedUI/EchoAppModel.swift#L87-L98)、[EchoAppModel.swift:310-317](Apps/SharedUI/EchoAppModel.swift#L310-L317)
 - **问题根因**：
   「手机开」调用了 `model.rescheduleEcho(echoId: arrived.id, addDays: 0)`，将 `trigger` 改为 `.onDate(Date())` 并令 `rescheduleCount += 1`。紧接着下一帧计算 `arrivedEchoes` 时，`target <= Date()` **依然成立**！结果卡片在 Mac 菜单栏纹丝不动、无法收起，每点一次还污染一次拖延改期计数 `rescheduleCount`；同时 `defaultSharedDirectory()` 仅指向本机 `Application Support`，并未接入切片排期要求的 iCloud Drive 共享目录或 CloudKit，手机端根本收不到。
 - **具体修复方案**：
@@ -87,8 +87,8 @@
 
 ### P0-06｜[功能假死] iOS「一键无损导出」仅写入沙盒私有 `/tmp` 且不拉起分享/文件保存器，用户根本拿不到导出文件
 - **文件与行号**：
-  - [PastArchiveView.swift:220-233](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PastArchiveView.swift#L220-L233)
-  - [EchoAppModel.swift:338-346](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L338-L346)
+  - [PastArchiveView.swift:220-233](Apps/EchoiOS/PastArchiveView.swift#L220-L233)
+  - [EchoAppModel.swift:338-346](Apps/SharedUI/EchoAppModel.swift#L338-L346)
 - **问题根因**：
   `model.exportFullArchive()` 将导出目录生成在 `FileManager.default.temporaryDirectory`。Mac 端用 `NSWorkspace.shared.activateFileViewerSelecting` 打开了 Finder，但 iOS 端 `PastArchiveView` 只显示了一行文字 `"已无损导出至：Echo_Export_..."`，未弹出 `ShareLink`、`.fileExporter` 或 `UIActivityViewController`。在 iOS 沙盒机制下，应用私有 `tmp/` 目录对用户和系统「文件」App 完全不可见且随时会被系统清理，导致「数据主权永久免费导出」在 iOS 上形同虚设。
 - **具体修复方案**：
@@ -98,9 +98,9 @@
 
 ### P0-07｜[macOS 沙盒合规 & 资源泄漏] `EchoMac.entitlements` 为空字典，且 `Security-Scoped Resource` 每次刷新永久泄漏内核句柄
 - **文件与行号**：
-  - [EchoMac.entitlements:1-5](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/EchoMac.entitlements#L1-L5)
-  - [EchoAppModel.swift:350-411](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L350-L411)
-  - [MenuBarDashboardView.swift:295-315](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/MenuBarDashboardView.swift#L295-L315)
+  - [EchoMac.entitlements:1-5](Apps/EchoMac/EchoMac.entitlements#L1-L5)
+  - [EchoAppModel.swift:350-411](Apps/SharedUI/EchoAppModel.swift#L350-L411)
+  - [MenuBarDashboardView.swift:295-315](Apps/EchoMac/MenuBarDashboardView.swift#L295-L315)
 - **问题根因**：
   1. `EchoMac.entitlements` 是空 `<dict/>`，既未开启 `com.apple.security.app-sandbox`，也未声明 `com.apple.security.files.user-selected.read-only`。在无该 entitlement 时调用 `url.bookmarkData(options: [.withSecurityScope])` 会抛出错误被 `try?` 静默吞成 `nil`，重启后一旦开启真实沙盒立即失去所有目录权限。
   2. `EchoAppModel.resolveURL(for:)` 第 405 行调用 `_ = resolved.startAccessingSecurityScopedResource()` 后，**全工程没有任何一处调用 `stopAccessingSecurityScopedResource()`**！每次 `refreshRepos()` 都会泄漏一个内核安全作用域句柄，直至耗尽 macOS 单进程上限导致后续所有文件读取静默失败。
@@ -115,8 +115,8 @@
 
 ### P0-08｜[macOS 系统表面] `⌥⌘E` 并非全局快捷键（后台完全失效），且无边框 `NSPanel` 无法成为 Key Window 导致无法打字
 - **文件与行号**：
-  - [EchoMacApp.swift:43-50](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/EchoMacApp.swift#L43-L50)、[project.yml:54](file:///Users/leoyuan/.t3/projects/project/project.yml#L54)
-  - [QuickInputBarController.swift:24-51](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/QuickInputBarController.swift#L24-L51)
+  - [EchoMacApp.swift:43-50](Apps/EchoMac/EchoMacApp.swift#L43-L50)、[project.yml:54](project.yml#L54)
+  - [QuickInputBarController.swift:24-51](Apps/EchoMac/QuickInputBarController.swift#L24-L51)
 - **问题根因**：
   1. **假全局快捷键**：`EchoMac` 设置了 `LSUIElement = YES`（无 Dock 图标菜单栏常驻应用），而 `⌥⌘E` 仅绑定在 `Window("sunday-studio")` 的 SwiftUI `.commands` 上。当用户在 Cursor / Xcode / 浏览器中工作时，`EchoMac` 不处于前台且主窗口未打开，按 `⌥⌘E` **完全无响应**。
   2. **无边框 `NSPanel` 拒绝键盘焦点**：`makePanel` 使用了 `styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView]`。在 AppKit 中，不含 `.titled` 的原生 `NSPanel` 默认 `canBecomeKey == false`！调用 `panel.makeKeyAndOrderFront(nil)` 后，面板里的 `TextField` 根本拿不到键盘焦点、也无法唤起中文输入法候选框；同时第 25 行调用已废弃的 `NSApp.activate(ignoringOtherApps: true)` 又与 `.nonactivatingPanel` 自相矛盾，强行抢走底层 IDE 焦点。
@@ -129,8 +129,8 @@
 
 ### P0-09｜[并发安全与音频生命周期] `VoiceCaptureService` 存在实时音频线程竞争、模拟器/蓝牙空采样率崩溃、长按松手竞态永不停止录音、以及打断系统音乐不恢复
 - **文件与行号**：
-  - [VoiceCaptureService.swift:1-104](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/VoiceCaptureService.swift#L1-L104)
-  - [RootTimelineView.swift:471-483](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L471-L483)
+  - [VoiceCaptureService.swift:1-104](Apps/EchoiOS/VoiceCaptureService.swift#L1-L104)
+  - [RootTimelineView.swift:471-483](Apps/EchoiOS/RootTimelineView.swift#L471-L483)
 - **问题根因**：
   1. **`@preconcurrency` 掩盖真实多线程竞争**：第 1、4 行用 `@preconcurrency import` 压制了 Swift 6 并发检查；第 57 行 `installTap` 回调运行在 CoreAudio 实时 IO 线程，直接跨线程访问非线程安全的 `SFSpeechAudioBufferRecognitionRequest`，与 `@MainActor` 上的 `stopAndCollect()`（`request.endAudio()`）形成数据竞争；且在实时音频线程以 ~43Hz 频率不断创建非结构化 `Task { @MainActor in ... }`。
   2. **无效音频格式闪退**：当模拟器无音频输入设备或蓝牙耳机切换路由瞬间，`inputNode.outputFormat(forBus: 0)` 的 `sampleRate == 0` 或 `channelCount == 0`，调用 `installTap` 会直接抛出 Swift `do/catch` 无法捕获的 Objective-C `NSException` 导致闪退。
@@ -145,7 +145,7 @@
 
 ### P0-10｜[Metal 着色器渲染 Bug] `frostDissolve` 与 `darkroomDevelop` 违反预乘 Alpha（Premultiplied Alpha）约束，圆角卡片四角会出现发光方框杂边
 - **文件与行号**：
-  - [EchoShaders.metal:49-104](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoShaders.metal#L49-L104)
+  - [EchoShaders.metal:49-104](Apps/SharedUI/EchoShaders.metal#L49-L104)
 - **问题根因**：
   SwiftUI `.layerEffect` 与 `.colorEffect` 传入/传出的像素均为**预乘 Alpha（Premultiplied Alpha，要求 `rgb <= a`）**。在 `FrostUnsealView` 的 `28pt` 圆角卡片外侧四个透明角落，`original = layer.sample(position)` 的 `original.a == 0.0`。然而 `frostDissolve` 第 79–84 行直接将不透明的 `frostTint` 与 `amberEdge` 混入 `blended` 并返回 `half4(blended, original.a)`（即 `rgb > 0, a == 0`）！在 Metal Porter-Duff `source-over` 合成（`dst = src.rgb + dst.rgb * (1 - src.a)`）下，`a == 0` 但 `rgb > 0` 的像素会变成**纯加法发光矩形**，导致圆角卡片四个外角出现明显的亮斑/灰块方框伪影。`darkroomDevelop` 第 99–103 行对 `grain` 的叠加存在完全相同的预乘越界问题。
 - **具体修复方案**：
@@ -163,14 +163,14 @@
 ## 二、P1 级问题（强烈建议修复以提升品质 · 共 11 项）
 
 ### P1-01｜[性能与触感硬伤] `HapticsEngine.prepareEngineIfNeeded()` 漏写判空守卫，每次棘轮/擦霜微震都在主线程重建并同步启动 `CHHapticEngine`！
-- **文件与行号**：[HapticsEngine.swift:18-34](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/HapticsEngine.swift#L18-L34)、[HapticsEngine.swift:146-162](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/HapticsEngine.swift#L146-L162)
+- **文件与行号**：[HapticsEngine.swift:18-34](Apps/EchoiOS/HapticsEngine.swift#L18-L34)、[HapticsEngine.swift:146-162](Apps/EchoiOS/HapticsEngine.swift#L146-L162)
 - **问题根因**：`prepareEngineIfNeeded()` 仅检查了 `guard supportsHaptics else { return }`，**漏写了 `guard engine == nil else { return }`**！导致沉封拖拽每过一档、拂霜每滑过 5%（连续 20 次 `playFrostGrainTick`）、拾声拨盘每次跳格，都会在 `@MainActor` 上新建 `CHHapticEngine()` 并同步调用阻塞式的 `try eng.start()`（跨进程连接 `hapticd` 耗时 15–40ms），不仅直接把 120fps 拖成掉帧卡顿，还因旧 `engine` 被释放而瞬间掐断正在播放的连续水波尾音或三连回声触感。
 - **具体修复方案**：第 19 行后立即加上 `guard engine == nil else { return }`；并在应用进入后台时允许系统自动挂起，回前台由 `resetHandler` 或惰性 `engine == nil` 恢复。
 
 ---
 
 ### P1-02｜[交互手感 Bug] `FrostUnsealView` 拂霜进度按回调次数固定 `+10`（120Hz 屏幕轻触微抖 83ms 即瞬间炸开），且无真实擦除轨迹记忆
-- **文件与行号**：[FrostUnsealView.swift:193-209](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/FrostUnsealView.swift#L193-L209)
+- **文件与行号**：[FrostUnsealView.swift:193-209](Apps/EchoiOS/FrostUnsealView.swift#L193-L209)
 - **问题根因**：`DragGesture(minimumDistance: 0).onChanged` 中直接写了 `scrubDistance += 10`，未计算真实手指位移距离 `hypot(dx, dy)`！在 120Hz ProMotion 屏幕上手指按住不动产生微米级采样抖动，10 帧（仅 **0.083 秒**）就会累加 `scrubDistance = 100`（`100 / 280 = 35.7% >= 35%`）瞬间触发 `revealCompletely()`，完全丧失「亲手拂散冰霜」的阻尼仪式感；同时着色器只接收单点 `touchPoint`，手指移向另一侧时原处又重新结霜。
 - **具体修复方案**：记录 `@State private var lastDragPoint: CGPoint?`，仅按真实欧氏距离累加 `hypot(loc.x - prev.x, loc.y - prev.y)`（并在 `onEnded` 清空 `lastDragPoint`），将全屏擦除阈值设为约 `320pt` 真实滑动路程；可通过 4×4 网格命中集合统计真实擦除覆盖面积比例（≥35% 格被划过即澄澈）。
 
@@ -178,8 +178,8 @@
 
 ### P1-03｜[交互人体工学冲突] `PlungeSealSheet` 下拖沉封与系统下拉关闭 Sheet、`TextEditor` 滚动三方抢手势，且起拖瞬间布局跳变、缺少「减弱动态效果」降级
 - **文件与行号**：
-  - [RootTimelineView.swift:91-103](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L91-L103)
-  - [PlungeSealSheet.swift:217-289](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PlungeSealSheet.swift#L217-L289)、[PlungeSealSheet.swift:334-377](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PlungeSealSheet.swift#L334-L377)
+  - [RootTimelineView.swift:91-103](Apps/EchoiOS/RootTimelineView.swift#L91-L103)
+  - [PlungeSealSheet.swift:217-289](Apps/EchoiOS/PlungeSealSheet.swift#L217-L289)、[PlungeSealSheet.swift:334-377](Apps/EchoiOS/PlungeSealSheet.swift#L334-L377)
 - **问题根因**：
   1. `PlungeSealSheet` 作为 `.sheet` 弹出且开启了 `.presentationDragIndicator(.visible)`、未加 `.interactiveDismissDisabled()`。用户在卡片上向下轻拖选归来日时，极易直接触发系统下拉关闭 Sheet，导致写好的内容未保存直接丢失！
   2. 起拖瞬间（`isDraggingPlunge = true`），`hookProposal` 建议条从 `VStack` 移除（上移约 `64pt`），下方 5 档刻度尺又突然插入 `VStack`，造成视觉跳变。
@@ -194,8 +194,8 @@
 
 ### P1-04｜[端侧模型与竞态 Bug] `OnDeviceHookAdvisor` 篡改隔夜回声「明早 09:30」时间，且 `PlungeSealSheet` 未取消旧推理任务导致过期结果回写覆盖
 - **文件与行号**：
-  - [OnDeviceHookAdvisor.swift:78-94](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/OnDeviceHookAdvisor.swift#L78-L94)
-  - [PlungeSealSheet.swift:412-430](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PlungeSealSheet.swift#L412-L430)
+  - [OnDeviceHookAdvisor.swift:78-94](Sources/EchoCore/OnDeviceHookAdvisor.swift#L78-L94)
+  - [PlungeSealSheet.swift:412-430](Apps/EchoiOS/PlungeSealSheet.swift#L412-L430)
 - **问题根因**：
   1. 夜里 23:30 用户输入焦虑句，第 1 层 `QuickHookParser` 正确算出 `returnDate = 明早 09:30`、`isOvernightSuggestion = true`。550ms 后第 2 层 `FoundationModels` 返回 `suggestedDays = 1`，第 81 行将其覆写为 `calendar.date(byAdding: .day, value: 1, to: now)`（即**次日深夜 23:30**），却在第 90 行保留了 `isOvernightSuggestion = true`！界面上写着「☾ 隔夜回声 · 留到明早再看？」，点封存却封到了明晚 23:30。
   2. `PlungeSealSheet.refreshHook` 每次按键都新建非结构化 `Task` 且不取消上一个 `Task`；在 `await model.enhancedHookProposal(for: captured)` 耗时 1–3 秒返回后（第 423 行），**未再次检查 `guard captured == text, !Task.isCancelled`**，导致旧句子的慢速模型结果直接覆盖用户刚改完的新文本类型和日期。
@@ -207,8 +207,8 @@
 
 ### P1-05｜[AppIntents & 通知调度] 快捷指令封存忽略非估时日期、多实例状态分裂且漏发通知；同日多回声通知互相覆盖吞没早间提醒
 - **文件与行号**：
-  - [EchoAppIntents.swift:24-58](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppIntents.swift#L24-L58)
-  - [EchoAppModel.swift:469-482](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L469-L482)
+  - [EchoAppIntents.swift:24-58](Apps/SharedUI/EchoAppIntents.swift#L24-L58)
+  - [EchoAppModel.swift:469-482](Apps/SharedUI/EchoAppModel.swift#L469-L482)
 - **问题根因**：
   1. `SealEchoIntent.perform()` 第 30 行写为 `let resolvedDays = daysLater ?? Int(proposal?.estimatedDays ?? 3)`。但 `proposal?.estimatedDays` **仅在 `kind == .estimate` 时非空**！用户通过 Siri/操作按钮说「我赌两周后发布」（`kind == .prediction`，`estimatedDays == nil`）会被强制改成 3 天后；说「明早再看」（`estimatedDays == 0.5`，`Int(0.5) == 0`，`max(1, 0) == 1`）会被封到 24 小时后的深夜而非明早 09:30。
   2. `SealEchoIntent` 自建独立 `EchoEventStore` 直接写盘：既未调用通知调度，也不会通知正在内存驻留的 `EchoAppModel` 重新 `load()`（导致主 App 内存 `localSeq` 与 `ledger` 陈旧），且无 `NSFileCoordinator` 协调跨进程文件追加。
@@ -221,9 +221,9 @@
 
 ### P1-06｜[功能残缺] 多项 v3.3 核心功能仅写了展示壳，缺少写入/交互入口（「回声叠」打不开、改口录零写入、情境留言零写入、在路上无法延期、前 90 秒无下拖、45 秒 Demo 残留）
 - **文件与行号**：
-  - [RootTimelineView.swift:19](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L19)、[RootTimelineView.swift:263-292](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L263-L292)
-  - [EchoAppModel.swift:87-98](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L87-L98)、[First90SecondsView.swift:26-28](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/First90SecondsView.swift#L26-L28)、[First90SecondsView.swift:81-97](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/First90SecondsView.swift#L81-L97)
-  - [EchoModels.swift:37-38](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoModels.swift#L37-L38)、[EchoModels.swift:124](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoModels.swift#L124)
+  - [RootTimelineView.swift:19](Apps/EchoiOS/RootTimelineView.swift#L19)、[RootTimelineView.swift:263-292](Apps/EchoiOS/RootTimelineView.swift#L263-L292)
+  - [EchoAppModel.swift:87-98](Apps/SharedUI/EchoAppModel.swift#L87-L98)、[First90SecondsView.swift:26-28](Apps/EchoiOS/First90SecondsView.swift#L26-L28)、[First90SecondsView.swift:81-97](Apps/EchoiOS/First90SecondsView.swift#L81-L97)
+  - [EchoModels.swift:37-38](Sources/EchoCore/EchoModels.swift#L37-L38)、[EchoModels.swift:124](Sources/EchoCore/EchoModels.swift#L124)
 - **问题根因**：
   1. **「回声叠」死锁**：`RootTimelineView` 定义了 `@State private var showStackExpanded = false`，但全文件没有任何按钮或手势将其置为 `true`；且展开分支写了 `arrived.prefix(3)`，第 4 声起被硬截断。
   2. **45 秒体验回声污染「今天」主屏**：`inTransitEchoes` 过滤了 `!echo.isOnboardingDemo`，但 `arrivedEchoes` **漏掉了 `!echo.isOnboardingDemo` 过滤**！只要用户在 `First90SecondsView` 未完成判定就点「直接进入」或点「稍后」关闭，那条 45 秒 Demo 回声就会永久卡在正式「今天」主屏上。且 `First90SecondsView` 第一步仅有一个普通按钮「沉封至三天后」，缺失 v3.3 §6 规定的首次 5 档下拖手感教学，连续快点还会开启多个未取消的 45 秒倒计时 `Task`。
@@ -236,7 +236,7 @@
 ---
 
 ### P1-07｜[语法解析盲区] `QuickHookParser` 不支持「明天 / 下周X / 6天以上中文数字」，导致口语估时与消歧失效
-- **文件与行号**：[QuickHookParser.swift:100-152](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/QuickHookParser.swift#L100-L152)
+- **文件与行号**：[QuickHookParser.swift:100-152](Sources/EchoCore/QuickHookParser.swift#L100-L152)
 - **问题根因**：
   1. `parseDurationDays` 的中文词表仅写了「一天」到「五天」、「一周」、「两周」、「半个月」、「一个月」，未写「明天」「后天」「六天/七天/八天/十天」，更完全没有解析方案 v3.3 §3.1 与 §14.1 反复强调的「周几 / 下周三」及 `NSDataDetector`！
   2. 因为 `detectKind` 第 107 行要求 `if hasDuration && estimateCues.contains(...)`，用户输入「这个接口明天搞定」「下周三上线」「六天写完」时，`parsedDays` 为 `nil`，导致整条顺手钩直接返回 `nil` 彻底哑火。
@@ -246,7 +246,7 @@
 ---
 
 ### P1-08｜[Git 解析器缺陷] `GitContextReader` 不支持 `packed-refs` 与 Worktree、`dirtyFileCount` 永远为 0、`readCommitSpanDays` 错算成建仓总寿命
-- **文件与行号**：[GitContextReader.swift:8-56](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/GitContextReader.swift#L8-L56)
+- **文件与行号**：[GitContextReader.swift:8-56](Sources/EchoCore/GitContextReader.swift#L8-L56)
 - **问题根因**：
   1. 真实仓库执行过 `git gc` 或刚 `clone` 后，分支引用保存在 `.git/packed-refs` 中而非散落文件 `.git/refs/heads/<branch>`；且 `git worktree`（如 T3 Code 常用工作树）的 `.git` 是指向 `gitdir: ...` 的文本文件而非目录。当前代码遇到这两种常见情况直接拿不到 commit hash 或返回 `nil`。
   2. `dirtyFileCount` 硬编码为 `0`（第 43 行），未读取 `.git/index` 或工作区文件修改状态。
@@ -259,9 +259,9 @@
 
 ### P1-09｜[Liquid Glass 与设计系统] 顶栏 `.glassEffectID` 挂载在非玻璃视图导致液态形变失效、内容卡片滥用 Liquid Glass、同屏琥珀色达 5–6 处违背「最多一处」铁律
 - **文件与行号**：
-  - [RootTimelineView.swift:135-143](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L135-L143)、[RootTimelineView.swift:179-198](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L179-L198)、[RootTimelineView.swift:294-362](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L294-L362)
-  - [FutureDepthView.swift:146-151](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/FutureDepthView.swift#L146-L151)
-  - [EchoTheme.swift:71-85](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoTheme.swift#L71-L85)
+  - [RootTimelineView.swift:135-143](Apps/EchoiOS/RootTimelineView.swift#L135-L143)、[RootTimelineView.swift:179-198](Apps/EchoiOS/RootTimelineView.swift#L179-L198)、[RootTimelineView.swift:294-362](Apps/EchoiOS/RootTimelineView.swift#L294-L362)
+  - [FutureDepthView.swift:146-151](Apps/EchoiOS/FutureDepthView.swift#L146-L151)
+  - [EchoTheme.swift:71-85](Apps/SharedUI/EchoTheme.swift#L71-L85)
 - **问题根因**：
   1. **Liquid Glass 形变失效与层级错用**：`navPill` 中选中胶囊仅用了 `Capsule().fill(...).glassEffectID("activeNav", in: glassNamespace)`，未对该子视图本身施加 `.glassEffect(...)`，导致 `GlassEffectContainer` 内的原生玻璃流体过渡不生效；反之，`RootTimelineView` 的归来大卡与 `FutureDepthView` 滚动列表中的多张内容卡全部套用了 `.echoLiquidGlass(interactive: true)`，既违背 Apple HIG（Liquid Glass 仅用于悬浮导航/控制层，禁止堆叠于滚动内容卡），也违背 v3.3 §8「内容卡片 0.5pt 极细亮边浮于底上，操作层采用原生 Liquid Glass」且增加 GPU 离屏模糊开销。
   2. **琥珀色泛滥**：v3.3 §8 规定「全产品唯一彩色回声琥珀，同屏最多一处」，但 `arrivedHeroCard` 单张卡片内同时出现圆点、押注徽章、声纹图标、「拂霜开封」文字+箭头、玻璃染色共 **5 处琥珀色**，Mac `MenuBarDashboardView` 同屏更达 **6 处琥珀色**，削弱了器物克制感。
@@ -275,8 +275,8 @@
 
 ### P1-10｜[动效细节] `echoRipple` 波源坐标硬编码为 `(195, 460)` 且在 `0.72s` 处未衰减归零即突兀切断
 - **文件与行号**：
-  - [RootTimelineView.swift:20](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L20)、[RootTimelineView.swift:86-89](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L86-L89)、[RootTimelineView.swift:576](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L576)
-  - [EchoShaders.metal:24-46](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoShaders.metal#L24-L46)
+  - [RootTimelineView.swift:20](Apps/EchoiOS/RootTimelineView.swift#L20)、[RootTimelineView.swift:86-89](Apps/EchoiOS/RootTimelineView.swift#L86-L89)、[RootTimelineView.swift:576](Apps/EchoiOS/RootTimelineView.swift#L576)
+  - [EchoShaders.metal:24-46](Apps/SharedUI/EchoShaders.metal#L24-L46)
 - **问题根因**：
   1. `rippleOrigin` 写死为 `CGPoint(x: 195, y: 460)`，在 iPhone Pro Max（宽 `440pt`）或小屏机型上明显偏离中心与回声键真实几何中心。
   2. 在 `elapsed = 0.72s` 时波前 `waveFront = 302pt` 处 `localTime ≈ 0`，此时 `exp(-decay * localTime) == 1.0`、`band == 1.0`，波峰振幅仍满载，第 87 行直接将 `rippleStartDate = nil` 关闭修饰器会导致屏幕边缘像素发生 1 帧瞬间跳回的肉眼可见闪烁。
@@ -287,8 +287,8 @@
 
 ### P1-11｜[存储与工程配置] `EchoEventStore` 未按方案采用 SQLite WAL + FTS5、无文件锁且静默吞掉损坏行；`Package.swift` 与 `project.yml` 最低系统版本不一致
 - **文件与行号**：
-  - [EchoEventStore.swift:65-120](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoEventStore.swift#L65-L120)、[EchoEventStore.swift:238-244](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoEventStore.swift#L238-L244)、[EchoEventStore.swift:295-303](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoEventStore.swift#L295-L303)
-  - [Package.swift:6-9](file:///Users/leoyuan/.t3/projects/project/Package.swift#L6-L9)、[project.yml:4-7](file:///Users/leoyuan/.t3/projects/project/project.yml#L4-L7)
+  - [EchoEventStore.swift:65-120](Sources/EchoCore/EchoEventStore.swift#L65-L120)、[EchoEventStore.swift:238-244](Sources/EchoCore/EchoEventStore.swift#L238-L244)、[EchoEventStore.swift:295-303](Sources/EchoCore/EchoEventStore.swift#L295-L303)
+  - [Package.swift:6-9](Package.swift#L6-L9)、[project.yml:4-7](project.yml#L4-L7)
 - **问题根因**：
   1. 方案 v3.3 §11.1 与 §11.3 明确规定「本地唯一真源：SQLite 只追加事件流（WAL 模式）+ SQLite FTS5」，当前 `EchoEventStore` 实为纯文本 `events.jsonl` 全量读入内存 + `O(N)` 字符串包含遍历；多入口（主进程与 `AppIntents` 或 iCloud Drive 同步）同时 `seekToEnd` 写入无文件锁保护，且 `load()` 用 `try?` 静默丢弃解析失败行。
   2. `HostIdentifier.current` 在所有 iOS 设备上硬编码返回 `"ios-device"`，若用户同时拥有 iPhone 与 iPad，双端事件会出现 `(deviceId, localSeq)` 序号冲突。
@@ -303,14 +303,14 @@
 ## 三、P2 级问题（后续迭代优化 · 共 5 项）
 
 ### P2-01｜[渐进显露策略] 首日未严格隐藏「小注」「封缄预告卡」「遥相呼应」，违背 Day 0–2 极简原则
-- **文件与行号**：[PlungeSealSheet.swift:161-169](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PlungeSealSheet.swift#L161-L169)、[FutureDepthView.swift:112-119](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/FutureDepthView.swift#L112-L119)、[EchoAppModel.swift:451-461](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L451-L461)
+- **文件与行号**：[PlungeSealSheet.swift:161-169](Apps/EchoiOS/PlungeSealSheet.swift#L161-L169)、[FutureDepthView.swift:112-119](Apps/EchoiOS/FutureDepthView.swift#L112-L119)、[EchoAppModel.swift:451-461](Apps/SharedUI/EchoAppModel.swift#L451-L461)
 - **问题根因**：v3.3 §1.1–1.2 规定「小注」Day 3 解锁、「封缄预告卡」Day 7 解锁、「遥相呼应」Day 14 且累计 ≥10 条才偶发；当前代码在 Day 0 第 2 条记录即全部暴露并触发遥相呼应。
 - **具体修复方案**：在 `EchoAppModel` 中基于最早事件日期与 `ledger.echoes.count` 计算渐进显露阶段枚举（并提供设置项供开发者自测一键全开）。
 
 ---
 
 ### P2-02｜[连载分支与拾声随机性] 连载树遇到同源多续集时静默丢弃分支；「拾声」取模算法重复抽中同一条且未记入北极星
-- **文件与行号**：[EchoAppModel.swift:141-159](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/EchoAppModel.swift#L141-L159)、[PastArchiveView.swift:298-308](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/PastArchiveView.swift#L298-L308)
+- **文件与行号**：[EchoAppModel.swift:141-159](Apps/SharedUI/EchoAppModel.swift#L141-L159)、[PastArchiveView.swift:298-308](Apps/EchoiOS/PastArchiveView.swift#L298-L308)
 - **问题根因**：
   1. `serializedThreads` 使用 `byPrev[cursor]?.first?.1` 单链遍历，若同一声回声衍生出两条续集，第二条分支会被丢弃。
   2. `EchoTunerSheet` 用 `Int(dialValue) % echoes.count` 选择回声，滑块停在相近刻度会反复抽中同一声，白白消耗每日 3 次拾声额度。
@@ -319,21 +319,21 @@
 ---
 
 ### P2-03｜[周日收口筛选与分享卡矩阵] `SundayReviewWindowView` 未按自然周过滤素材，且 U8 后三款分享卡尚未补齐
-- **文件与行号**：[SundayReviewWindowView.swift:68-105](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/SundayReviewWindowView.swift#L68-L105)、[SundayReviewWindowView.swift:171-173](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/SundayReviewWindowView.swift#L171-L173)、[ShareArtifactViews.swift:1-122](file:///Users/leoyuan/.t3/projects/project/Apps/SharedUI/ShareArtifactViews.swift#L1-L122)
+- **文件与行号**：[SundayReviewWindowView.swift:68-105](Apps/EchoMac/SundayReviewWindowView.swift#L68-L105)、[SundayReviewWindowView.swift:171-173](Apps/EchoMac/SundayReviewWindowView.swift#L171-L173)、[ShareArtifactViews.swift:1-122](Apps/SharedUI/ShareArtifactViews.swift#L1-L122)
 - **问题根因**：`SundayReviewWindowView` 直接展示全历史 `pastJudgedEchoes` 并默认勾选 `.prefix(6)`，几个月后会把旧周已发过的记录混入本周版本卡；此外 U8 规划的 P2「声纹印记、估时报告、改口日志」分享卡与图片导出（`ImageRenderer`）尚未实现。
 - **具体修复方案**：默认按最近 7 天 `judgedAt` 筛选本周已收口回声（提供「查看更早」折叠项），并用 `ImageRenderer` 增加 PNG 卡片导出按钮。
 
 ---
 
 ### P2-04｜[搜索防抖取消] iOS 与 Mac「问回声」输入未做任务取消与防抖
-- **文件与行号**：[RootTimelineView.swift:514-516](file:///Users/leoyuan/.t3/projects/project/Apps/EchoiOS/RootTimelineView.swift#L514-L516)、[QuickInputBarController.swift:97-99](file:///Users/leoyuan/.t3/projects/project/Apps/EchoMac/QuickInputBarController.swift#L97-L99)
+- **文件与行号**：[RootTimelineView.swift:514-516](Apps/EchoiOS/RootTimelineView.swift#L514-L516)、[QuickInputBarController.swift:97-99](Apps/EchoMac/QuickInputBarController.swift#L97-L99)
 - **问题根因**：每次字符变动均启动独立 `Task { await model.searchAskEcho(...) }`，数据量增大或接入向量重排后可能出现旧查询晚返回覆盖新查询结果。
 - **具体修复方案**：改用 SwiftUI `.task(id: askQuery)` 自动随输入变化取消前序检索任务。
 
 ---
 
 ### P2-05｜[本机 Agent 只读接口预留] 方案第 13.11 节要求的本机只读 CLI / MCP 导出开关（`agentReadable`）尚未在模型中预留字段
-- **文件与行号**：[EchoModels.swift:151-178](file:///Users/leoyuan/.t3/projects/project/Sources/EchoCore/EchoModels.swift#L151-L178)
+- **文件与行号**：[EchoModels.swift:151-178](Sources/EchoCore/EchoModels.swift#L151-L178)
 - **问题根因**：v3.3 §13.11 要求在数据层零成本预留 `agentReadable: Bool` 标记以便后续仅导出用户显式勾选的「决定档案」与「本周工作摘要」。
 - **具体修复方案**：在 `EchoSealed` / `EchoProjection` 中预留可选默认 `false` 的 `agentReadable: Bool = false` 字段以保持向前兼容。
 
@@ -341,7 +341,7 @@
 
 ## 四、第六维度专项：最急需补齐的高价值单元测试清单
 
-当前 [EchoCoreTests.swift](file:///Users/leoyuan/.t3/projects/project/Tests/EchoCoreTests/EchoCoreTests.swift) 仅有 7 个基础正向用例（共 274 行），存在明显测试盲区，建议立即补齐以下 **8 组高价值测试**：
+当前 [EchoCoreTests.swift](Tests/EchoCoreTests/EchoCoreTests.swift) 仅有 7 个基础正向用例（共 274 行），存在明显测试盲区，建议立即补齐以下 **8 组高价值测试**：
 
 1. **E6 零白名单盲测与 100 条红线语料回归测试**
    - 在 `knownPersonNames: []` 默认条件下，测试真实中文双字/三字姓名（「林晓峰」「陈伟」）、非常见姓氏称谓（「苏总」「欧阳老师」「小张」）、PEM 私钥、裸 JWT、AWS/Google/GitHub PAT、带空格/连字符手机号（`138-1234-5678`）、上海弄堂/纯楼盘地址，直接驱动 `PrivacyRedactor` 跑通 `evals/desensitize_seed.jsonl`。

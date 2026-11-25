@@ -9,7 +9,7 @@ import UserNotifications
 
 /// 安全存储自定义模型 API Key 与第二大脑设备令牌于系统 Keychain（绝不落盘至明文 UserDefaults 或导出流）
 public enum EchoKeychainStore {
-    private static let service = "com.leoyuan.echo.llm"
+    private static let service = "app.echo.memory.keychain"
     private static let llmAccount = "custom_api_key"
     private static let brainAccount = "second_brain_token"
 
@@ -85,9 +85,12 @@ public final class EchoAppModel {
     private let secondBrain = SecondBrainClient()
     private let gitReader = GitContextReader()
     private let mirrorCalc = EchoMirrorCalculator()
+    private let rankCalc = EchoRankCalculator()
 
     public private(set) var ledger = EchoLedgerState()
     public private(set) var mirror = EchoMirrorSnapshot()
+    public private(set) var rank = EchoRankCalculator().compute(from: EchoLedgerState())
+    public private(set) var upcomingMilestones: [EchoMilestone] = []
     public private(set) var repoStatuses: [RepoLiveStatus] = []
     public var askResults: [AskEchoHit] = []
     public var askLLMSummary: String? = nil
@@ -965,6 +968,8 @@ public final class EchoAppModel {
 
     private func recomputeDerived() {
         mirror = mirrorCalc.compute(from: ledger)
+        rank = rankCalc.compute(from: ledger)
+        upcomingMilestones = EchoMilestoneFinder.upcoming(in: ledger)
     }
 
     private func checkResonanceIfEligible(text: String, excluding: UUID?) async {

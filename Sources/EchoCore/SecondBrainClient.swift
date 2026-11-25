@@ -11,7 +11,7 @@ public struct SecondBrainConfig: Codable, Equatable, Sendable {
 
     public init(
         isEnabled: Bool = false,
-        baseURL: String = "https://wenjian.leoyuan.top",
+        baseURL: String = "",
         autoSyncVerifiedMemories: Bool = true,
         saveAsKnowledgeCard: Bool = false
     ) {
@@ -23,7 +23,7 @@ public struct SecondBrainConfig: Codable, Equatable, Sendable {
 
     public func endpointURL(_ path: String) -> URL? {
         let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
+        guard !trimmed.isEmpty, EndpointSecurity.isAllowed(trimmed) else { return nil }
         let root = trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed
         let cleanPath = path.hasPrefix("/") ? path : "/\(path)"
         if root.hasSuffix("/v1") && cleanPath.hasPrefix("/v1/") {
@@ -269,13 +269,16 @@ public struct SecondBrainClient: Sendable {
         dateFmt.dateFormat = "yyyy-MM-dd"
         let createdStr = dateFmt.string(from: echo.createdAt)
         let todayStr = dateFmt.string(from: Date())
-        let cleanRef = reflection?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let redactor = PrivacyRedactor()
+        let safeRaw = redactor.redact(echo.rawText).redactedText
+        let safeTopic = redactor.redact(echo.topic).redactedText
+        let cleanRef = redactor.redact(reflection?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").redactedText
 
         var memoryLines = [
             "【回声记忆沉淀｜\(echo.kind.rawValue)｜\(judgmentLabel)】",
-            "主题：\(echo.topic)",
+            "主题：\(safeTopic)",
             "写下日期：\(createdStr) → 验证日期：\(todayStr)",
-            "当时原话：「\(echo.rawText)」"
+            "当时原话：「\(safeRaw)」"
         ]
         if let conf = echo.confidence {
             memoryLines.append("当时把握：\(conf.rawValue)")
@@ -299,7 +302,7 @@ public struct SecondBrainClient: Sendable {
         if alsoSaveCard, let cardURL = config.endpointURL("/v1/cards") {
             let cardBody = """
             ## 当时的判断（\(createdStr)）
-            > \(echo.rawText)
+            > \(safeRaw)
 
             - **类型**：\(echo.kind.rawValue)
             - **验证结果（\(todayStr)）**：\(judgmentLabel)
@@ -307,7 +310,7 @@ public struct SecondBrainClient: Sendable {
             \(cleanRef.isEmpty ? "" : "\n## 事后心得\n\(cleanRef)\n")
             """
             let reqBody = try? JSONEncoder().encode(CreateCardRequest(
-                title: "回声沉淀：\(echo.topic)",
+                title: "回声沉淀：\(safeTopic)",
                 body: cardBody,
                 category: "回声沉淀",
                 status: "confirmed",

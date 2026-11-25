@@ -73,6 +73,8 @@ struct PastArchiveView: View {
                     .padding(.top, 4)
                 }
 
+                EchoRankCardView(snapshot: model.rank, palette: palette)
+
                 EchoMirrorDeckView(snapshot: model.mirror, palette: palette)
 
                 // AI × 第二大脑联合记忆分析（由用户主动点击触发，仅基于已打开记录与第二大脑长期资料）

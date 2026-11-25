@@ -234,7 +234,7 @@ public actor EchoEventStore {
             let targetTokens = Set(tokenize("\(echo.topic) \(echo.rawText)").filter { $0.count >= 2 && !Self.stopWords.contains($0) })
             let overlap = newTokens.intersection(targetTokens).count
             if overlap >= 1 {
-                if best == nil || overlap > best!.2 {
+                if best.map({ overlap > $0.2 }) ?? true {
                     best = (echo.id, daysLeft, overlap)
                 }
             }

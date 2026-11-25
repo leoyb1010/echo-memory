@@ -8,8 +8,8 @@ public struct CustomLLMConfig: Codable, Equatable, Sendable {
 
     public init(
         isEnabled: Bool = false,
-        baseURL: String = "https://cliproxy.leoyuan.top/v1",
-        model: String = "gemini-4-hydrogen-xhigh"
+        baseURL: String = "https://api.openai.com/v1",
+        model: String = "gpt-4.1-mini"
     ) {
         self.isEnabled = isEnabled
         self.baseURL = baseURL
@@ -19,7 +19,7 @@ public struct CustomLLMConfig: Codable, Equatable, Sendable {
     /// 规范化补全 `/chat/completions` 接口路径，兼容填根路径、`/v1` 或完整路径
     public func resolvedCompletionsURL() -> URL? {
         let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
+        guard !trimmed.isEmpty, EndpointSecurity.isAllowed(trimmed) else { return nil }
         let normalized = trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed
         if normalized.hasSuffix("/chat/completions") {
             return URL(string: normalized)
@@ -62,7 +62,7 @@ public struct LLMConnectionResult: Equatable, Sendable {
     }
 }
 
-/// 严格隐私守卫的自定义 OpenAI-Compatible 模型客户端（已针对推理型模型如 gemini-4-hydrogen-xhigh 优化超时与 token 预算）
+/// 严格隐私守卫的自定义 OpenAI-Compatible 模型客户端（超时与 token 预算已针对推理型模型调优）
 public struct CustomLLMClient: Sendable {
     private let redactor = PrivacyRedactor()
     private let deterministic = QuickHookParser()
@@ -316,7 +316,7 @@ public struct CustomLLMClient: Sendable {
         req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 
         let payload = ChatRequest(
-            model: model.isEmpty ? "gemini-4-hydrogen-xhigh" : model,
+            model: model.isEmpty ? "gpt-4.1-mini" : model,
             messages: [
                 .init(role: "system", content: systemPrompt),
                 .init(role: "user", content: userPrompt)

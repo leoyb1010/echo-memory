@@ -289,7 +289,7 @@ public struct EchoLedgerState: Sendable {
 
         for event in sorted where !seenEventIds.contains(event.id) {
             seenEventIds.insert(event.id)
-            if earliestEventDate == nil || event.timestamp < earliestEventDate! {
+            if earliestEventDate.map({ event.timestamp < $0 }) ?? true {
                 earliestEventDate = event.timestamp
             }
 

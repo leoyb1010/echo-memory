@@ -47,7 +47,7 @@ struct EchoSettingsSheet: View {
                         .tint(palette.amber)
 
                     if brainEnabled {
-                        TextField("网关地址（https://wenjian.leoyuan.top）", text: $brainBaseURL)
+                        TextField("网关地址（如 https://brain.example.com）", text: $brainBaseURL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
@@ -115,13 +115,13 @@ struct EchoSettingsSheet: View {
                         .tint(palette.amber)
 
                     if llmEnabled {
-                        TextField("接口地址（如 https://cliproxy.leoyuan.top/v1）", text: $llmBaseURL)
+                        TextField("接口地址（如 https://api.openai.com/v1）", text: $llmBaseURL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
                             .font(EchoTypography.monoScale(13))
 
-                        TextField("模型名称（如 gemini-4-hydrogen-xhigh）", text: $llmModelName)
+                        TextField("模型名称（如 gpt-4.1-mini）", text: $llmModelName)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .font(EchoTypography.monoScale(13))

@@ -296,11 +296,11 @@ struct EchoCoreTests {
     // 10. 第二大脑网关配置路径解析与防剧透守卫
     @Test("第二大脑端点路径拼接兼容根路径与 /v1 后缀")
     func secondBrainConfigEndpoints() {
-        let cfg1 = SecondBrainConfig(isEnabled: true, baseURL: "https://wenjian.leoyuan.top/")
-        #expect(cfg1.endpointURL("/v1/health")?.absoluteString == "https://wenjian.leoyuan.top/v1/health")
-        #expect(cfg1.endpointURL("/v1/memory")?.absoluteString == "https://wenjian.leoyuan.top/v1/memory")
+        let cfg1 = SecondBrainConfig(isEnabled: true, baseURL: "https://brain.example.com/")
+        #expect(cfg1.endpointURL("/v1/health")?.absoluteString == "https://brain.example.com/v1/health")
+        #expect(cfg1.endpointURL("/v1/memory")?.absoluteString == "https://brain.example.com/v1/memory")
 
-        let cfg2 = SecondBrainConfig(isEnabled: true, baseURL: "https://wenjian.leoyuan.top/v1")
-        #expect(cfg2.endpointURL("/v1/search")?.absoluteString == "https://wenjian.leoyuan.top/v1/search")
+        let cfg2 = SecondBrainConfig(isEnabled: true, baseURL: "https://brain.example.com/v1")
+        #expect(cfg2.endpointURL("/v1/search")?.absoluteString == "https://brain.example.com/v1/search")
     }
 }

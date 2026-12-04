@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "EchoCore tests on save",
+  "description": "When a Swift file in EchoCore or its tests is saved, run the unit tests and fix any failure before moving on.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "Sources/**/*.swift",
+      "Tests/**/*.swift"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A Swift file in EchoCore or its tests changed. Run `swift test`. If any test fails, explain the cause in one line and fix it without weakening the test. Report the pass count."
+  }
+}

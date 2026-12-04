@@ -1,3 +1,32 @@
+# Echo (回声) — send today's judgment to your future self
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Echo is a native iOS 27 / iPhone Duo and macOS 27 app. You write down a prediction, estimate or decision and seal it until a date. When the date comes, Echo reminds you, and you wipe away the frost by hand to see whether you were right. A rank system, streaks and Brier-score wagers turn checking yourself into a game.
+
+- **Live demo (web interaction sandbox):** https://leoyb1010.github.io/echo-memory/
+- **Demo video (< 3 min):** [OWNER: YouTube link]
+- **How Kiro was used:** [docs/KIRO_USAGE.md](docs/KIRO_USAGE.md) and the [`.kiro/`](.kiro) folder (steering, specs, hooks)
+
+### Highlights
+- iPhone Duo hinge postures: three-pane outer screen, two-page spread on the inner screen, half-folded desk-clock mode.
+- Metal effects: water ripple, frost dissolve, darkroom develop. CoreHaptics feedback.
+- Mac menu bar app with a system-wide `⌥⌘E` quick input bar and git-aware "pick up where you left off".
+- Privacy first: append-only local event store, no spoilers before an echo is due, on-device redaction (15/15 zero-leak eval) before any optional LLM or Second Brain call.
+
+### Build and test
+```bash
+swift test                                        # EchoCore unit tests
+python3 evals/run_eval_check.py check-redaction   # redaction eval
+brew install xcodegen && xcodegen generate
+open Echo.xcodeproj                               # run EchoiOS or EchoMac
+```
+Requires Xcode 27.2. No API keys are needed; the optional AI and Second Brain endpoints are set in the app's Settings and stored in the Keychain.
+
+License: [MIT](LICENSE).
+
+---
+
 # 回声（Echo）— iOS 27 / iPhone Duo + macOS 27 原生个人时间记忆应用
 
 > **一句话定位**：把此刻的判断寄给未来的自己。到日子自动提醒，亲手擦开冰霜对照当初想得对不对。

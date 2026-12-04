@@ -62,6 +62,8 @@ public actor EchoEventStore {
     private var state = EchoLedgerState()
     private var deviceId: String
     private var localSeq: Int = 0
+    /// Residual-P1-02：记录 load() 是否跑过，冷启动直接追加时先读盘
+    private var hasLoaded = false
 
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
@@ -91,6 +93,7 @@ public actor EchoEventStore {
             state = EchoLedgerState()
             localSeq = 0
             corruptedLineCount = 0
+            hasLoaded = true
             return state
         }
 
@@ -120,11 +123,17 @@ public actor EchoEventStore {
         localSeq = parsed.filter { $0.deviceId == deviceId }.map(\.localSeq).max() ?? 0
         state = EchoLedgerState()
         state.apply(parsed)
+        hasLoaded = true
         return state
+    }
+
+    private func ensureLoaded() throws {
+        if !hasLoaded { _ = try load() }
     }
 
     @discardableResult
     public func append(payload: EchoEventPayload, at timestamp: Date = Date()) throws -> EchoEventEnvelope {
+        try ensureLoaded()
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         localSeq += 1
         let envelope = EchoEventEnvelope(
@@ -164,6 +173,7 @@ public actor EchoEventStore {
 
     /// 问回声第一步：严格屏蔽一切未开封/未触发回声（含情境留言）以零漏检防止剧透
     public func askEcho(query: String, limit: Int = 12) -> [AskEchoHit] {
+        try? ensureLoaded()
         let tokens = tokenize(query)
         guard !tokens.isEmpty else { return [] }
 

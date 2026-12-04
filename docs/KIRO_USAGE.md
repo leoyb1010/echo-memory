@@ -27,6 +27,14 @@ The product rules matter most. Echo's value depends on "you cannot peek early", 
 - `core-tests-on-save`: on save of any `Sources/**/*.swift` or `Tests/**/*.swift`, run `swift test` and fix failures without weakening tests.
 - `redaction-guard`: on save of the redactor, endpoint guard, LLM client, Second Brain client, share builder or the seed set, run the zero-leak redaction eval. A leak is a release blocker.
 
+## Bug fix with a spec: Mac cold-start ledger (2026-12-04)
+The re-review report left an open P1: on the Mac, pressing `⌥⌘E` right after launch, before the ledger loaded, made new events reuse `localSeq = 1` and shrank the in-memory ledger to one event. Kiro Crew fixed it spec-first in `.kiro/specs/mac-coldstart-ledger/`:
+1. **Requirements**: EARS-style acceptance criteria. Appending to an unloaded store must continue the sequence, keep history and keep "Ask Echo" working.
+2. **Design**: compared fixing the one UI entry point with a lazy load inside the `EchoEventStore` actor. Chose the store, because one guard protects every caller (hotkey, App Intents, iOS) and it can be tested without AppKit.
+3. **Tasks**: wrote the test first and watched it fail on the old code (5 failed expectations, `localSeq` 1 instead of 3). Then a 6-line fix. Then `swift test` 16/16 and an `EchoMac` `xcodebuild` that succeeded.
+
+The spec made the agent check the root cause before patching. The obvious patch was "await bootstrap in the hotkey handler". It would have left App Intents with the same bug.
+
 ## Specs vs vibe coding
 **[OWNER: describe honestly how you used specs vs. chat, if you used Kiro for the app itself.]**
 

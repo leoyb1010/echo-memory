@@ -76,6 +76,7 @@
 - **最小修复方案**：移除冲突的 `.onTapGesture` + `.onLongPressGesture`，合并为单一 `DragGesture(minimumDistance: 0)`：在 `onChanged` 首次按下时启动一个 `250ms` 延迟 `Task`（超时未抬手才开始 `voice.beginPressAndRecord()`），在真正抬手 `onEnded` 时若尚未进入录音则打开 `showComposeSheet = true`，若已进入录音再调用异步收尾（等待约 `120ms` 获取最终识别文本后再 `stopAndCollect`）。
 
 #### 2. [Residual-P1-02] Mac 端冷启动后未点开菜单栏前直接按全局热键 `⌥⌘E`，会读写未 `bootstrap()` 的空内存账本
+- **状态（2026-12-04）**：**已修复**。`EchoEventStore` 增加懒加载 `ensureLoaded()`，`append` 与 `askEcho` 在未 `load()` 时先读盘；回归测试 `coldStartAppendLoadsLedgerFirst`。见 `.kiro/specs/mac-coldstart-ledger/`。
 - **代码位置**：[EchoMacApp.swift:16](Apps/EchoMac/EchoMacApp.swift:16) – [EchoMacApp.swift:29](Apps/EchoMac/EchoMacApp.swift:29)、[QuickInputBarController.swift:50](Apps/EchoMac/QuickInputBarController.swift:50)
 - **问题根因**：`EchoMac` 作为 `LSUIElement` 菜单栏应用启动时，仅状态栏图标 `label` 挂载并调用了 `quickBar.registerSystemGlobalHotKey(model: model)`（第 27 行），而 `await model.bootstrap()` 仅写在弹窗内容 `MenuBarDashboardView.task` 与主窗 `SundayReviewWindowView.task` 中。若用户开机/启动应用后未点击菜单栏图标，直接在 IDE 中按下 `⌥⌘E`：
   - `model.isLoaded == false`，`EchoEventStore` 未执行 `load()`（内存事件流为空、`localSeq == 0`）；

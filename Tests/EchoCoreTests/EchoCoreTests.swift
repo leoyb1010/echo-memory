@@ -303,4 +303,43 @@ struct EchoCoreTests {
         let cfg2 = SecondBrainConfig(isEnabled: true, baseURL: "https://brain.example.com/v1")
         #expect(cfg2.endpointURL("/v1/search")?.absoluteString == "https://brain.example.com/v1/search")
     }
+
+    // Residual-P1-02：Mac 冷启动未 bootstrap 就按 ⌥⌘E，不得重复 localSeq 或丢失历史
+    @Test("冷启动懒加载：未 load() 的账本追加时先读盘，localSeq 接续且历史不丢，问回声也能搜到")
+    func coldStartAppendLoadsLedgerFirst() async throws {
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("echo-coldstart-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let first = EchoEventStore(directoryURL: tmpDir, deviceId: "mac-1")
+        _ = try await first.load()
+        let mId = UUID(), eId = UUID()
+        _ = try await first.append(payload: .momentCreated(momentId: mId, rawText: "周五前能发布 Pages 演示", source: "mac", palette3: nil, envelope24: nil))
+        _ = try await first.append(payload: .echoSealed(
+            echoId: eId, momentId: mId, kind: .prediction,
+            trigger: .unscheduled,
+            topic: "发布节奏", confidence: nil, stakeText: nil, isOvernight: false, isOnboardingDemo: false, estimatedDays: nil
+        ))
+
+        // 模拟冷启动：新进程、新账本实例，从未调用 load()
+        let cold = EchoEventStore(directoryURL: tmpDir, deviceId: "mac-1")
+        let appended = try await cold.append(payload: .echoOpened(echoId: eId, openedEarly: false, currentViewBeforeOpen: nil))
+        #expect(appended.localSeq == 3)
+
+        let state = await cold.currentState()
+        #expect(state.echoes[eId] != nil)
+        #expect(state.echoes[eId]?.openedAt != nil)
+
+        let raw = try String(contentsOf: tmpDir.appendingPathComponent("events.jsonl"), encoding: .utf8)
+        let seqs = raw.split(separator: "\n").compactMap { line -> Int? in
+            guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return nil }
+            return obj["localSeq"] as? Int
+        }
+        #expect(seqs == [1, 2, 3])
+
+        // 问回声：另一个从未 load() 的实例也要读到已开封的回声
+        let coldAsk = EchoEventStore(directoryURL: tmpDir, deviceId: "mac-1")
+        let hits = await coldAsk.askEcho(query: "Pages")
+        #expect(hits.contains { $0.id == eId })
+    }
 }

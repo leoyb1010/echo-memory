@@ -1,0 +1,21 @@
+{
+  "enabled": true,
+  "name": "Redaction guard",
+  "description": "When privacy or outbound-network code changes, re-run the zero-leak redaction eval.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "Sources/EchoCore/PrivacyRedactor.swift",
+      "Sources/EchoCore/EndpointSecurity.swift",
+      "Sources/EchoCore/CustomLLMClient.swift",
+      "Sources/EchoCore/SecondBrainClient.swift",
+      "Sources/EchoCore/EchoShareContentBuilder.swift",
+      "evals/desensitize_seed.jsonl"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Privacy-sensitive code changed. Run `python3 evals/run_eval_check.py check-redaction`. Any leak is a release blocker: show the failing seed id and fix the redactor, never the seed. Also confirm every outbound request still passes through PrivacyRedactor and EndpointSecurity (HTTPS only)."
+  }
+}

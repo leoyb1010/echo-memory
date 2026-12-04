@@ -5,7 +5,7 @@
 Echo is a native iOS 27 / iPhone Duo and macOS 27 app. You write down a prediction, estimate or decision and seal it until a date. When the date comes, Echo reminds you, and you wipe away the frost by hand to see whether you were right. A rank system, streaks and Brier-score wagers turn checking yourself into a game.
 
 - **Live demo (web interaction sandbox):** https://leoyb1010.github.io/echo-memory/
-- **Demo video (< 3 min):** [OWNER: YouTube link]
+- **Demo video (< 3 min):** https://youtu.be/LTpTy2rU4CE
 - **How Kiro was used:** [docs/KIRO_USAGE.md](docs/KIRO_USAGE.md) and the [`.kiro/`](.kiro) folder (steering, specs, hooks)
 
 ### Highlights

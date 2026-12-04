@@ -2,10 +2,11 @@
 
 > Written for the Kiroween 2026 submission. Keep every statement here true: judges compare it with the repo history.
 
-## Disclosure: what came before Kiro
-- Repo created 2026-11-25 (inside the Submission Period, which started 2026-10-30).
-- Commits `48d0024`, `493f133`, `82541dc` (2026-11-25) were built with: **[OWNER: fill in the tools you actually used, e.g. "Kiro IDE", "Kiro CLI", or another assistant]**.
-- No pre-existing code from earlier projects was copied in, except standard Apple frameworks. **[OWNER: confirm or correct]**
+## Disclosure: what came before Kiro Crew
+- Repo created 2026-11-25 (inside the Submission Period, which started 2026-10-30). No code from earlier projects was copied in.
+- The first version (commits `48d0024`, `493f133`, `82541dc`, all 2026-11-25) was built with several AI coding tools: Kiro, Claude Code, Google Antigravity and OpenAI Codex.
+- Verified trace: a Claude Code session on the author's MacBook Air ran from 06:39 to 06:57 UTC on 2026-11-25 and produced commit `82541dc` (security hardening, privacy cleanup, rank system). Session logs for the other tools live on machines not checked for this write-up.
+- From 2026-12-04 the project is maintained with Kiro (Kiro Crew on Kiro CLI), using the steering, spec and hooks in `/.kiro`.
 
 ## Kiro Crew (2026-12-04)
 Kiro Crew (the Kiro agent layer on top of Kiro CLI) was used to get the project submission-ready:
